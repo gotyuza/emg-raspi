@@ -1,0 +1,16 @@
+# 筋電義手 モーター側（setup_pi.sh が @USER@ @DIR@ @ARGS@ を置き換えて /etc/systemd/system/ に入れる）
+[Unit]
+Description=EMG hand motor bridge (UDP -> 5x B-G431B-ESC1)
+After=network.target
+
+[Service]
+User=@USER@
+WorkingDirectory=@DIR@
+ExecStart=/usr/bin/python3 @DIR@/hand_bridge.py @ARGS@
+Restart=always
+RestartSec=2
+# 指令の転送を遅らせないよう、他の処理より少し優先する
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

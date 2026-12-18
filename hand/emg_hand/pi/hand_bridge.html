@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>筋電義手 モーター側</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --mute:#6b7385; --line:#dfe3ea; --ok:#1f8a4c; --warn:#b7791f; --bad:#c53030; --acc:#2b6cb0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Noto Sans JP", sans-serif; background:var(--bg); color:var(--ink); font-size:14px; }
+  header { display:flex; align-items:center; gap:12px; padding:10px 16px; background:#1d2330; color:#fff; position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .sp { flex:1; }
+  header input { width:120px; padding:5px 8px; border-radius:6px; border:0; }
+  #conn { font-size:12px; padding:3px 8px; border-radius:10px; background:#444; }
+  #conn.ok { background:var(--ok); } #conn.bad { background:var(--bad); }
+  button { font:inherit; padding:6px 12px; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.stop { background:var(--bad); color:#fff; border:0; font-weight:700; padding:8px 18px; }
+  button.pri { background:var(--acc); color:#fff; border:0; }
+  main { padding:14px 16px; display:grid; gap:14px; max-width:1500px; margin:auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .seg button { border-radius:0; margin-left:-1px; }
+  .seg button:first-child { border-radius:6px 0 0 6px; } .seg button:last-child { border-radius:0 6px 6px 0; }
+  .seg button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .seg button.on.off { background:#4a5568; border-color:#4a5568; }
+  .k { color:var(--mute); font-size:12px; } .v { font-variant-numeric: tabular-nums; font-weight:600; }
+  .kv { display:grid; grid-template-columns: repeat(auto-fill, minmax(118px,1fr)); gap:6px 12px; }
+  .kv > div { display:flex; flex-direction:column; }
+  .bars { display:grid; grid-template-columns: 70px 1fr 48px; gap:4px 8px; align-items:center; font-size:12px; }
+  .bar { height:10px; background:#edf0f5; border-radius:5px; overflow:hidden; position:relative; }
+  .bar > i { position:absolute; left:0; top:0; bottom:0; background:var(--acc); }
+  .bar > b { position:absolute; top:-2px; bottom:-2px; width:2px; background:var(--bad); }
+  .fingers { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap:14px; }
+  .chip { font-size:12px; padding:2px 8px; border-radius:10px; background:#e2e8f0; white-space:nowrap; }
+  .chip.ok { background:#c6f6d5; color:#22543d; } .chip.warn { background:#fefcbf; color:#744210; } .chip.bad { background:#fed7d7; color:#822727; } .chip.cal { background:#bee3f8; color:#2a4365; }
+  .fc h3 { margin:0; font-size:15px; } .fc .sub { font-size:11px; color:var(--mute); word-break:break-all; }
+  .fc .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .fc .acts button { padding:5px 9px; font-size:13px; }
+  .fc details { margin-top:8px; font-size:12px; } .fc details pre { white-space:pre-wrap; max-height:150px; overflow:auto; background:#f7f8fa; padding:6px; margin:4px 0 0; font-size:11px; }
+  .set { display:grid; grid-template-columns: auto 1fr auto; gap:6px 8px; align-items:center; font-size:12px; margin-top:8px; }
+  .set input[type=range] { width:100%; }
+  .manual { margin-top:8px; padding:8px; background:#ebf4ff; border-radius:8px; }
+  .manual input { width:100%; }
+  .ev { font-size:12px; color:var(--mute); white-space:pre-wrap; max-height:140px; overflow:auto; margin:6px 0 0; }
+  .last { font-size:12px; margin-top:6px; min-height:16px; overflow-wrap:anywhere; }
+  .warnbox { background:#fffaf0; border:1px solid #f6e05e; border-radius:8px; padding:8px 10px; font-size:13px; }
+  svg.cal { width:100%; height:90px; background:#f7f8fa; border-radius:6px; margin-top:6px; }
+  #msg { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); background:#1d2330; color:#fff; padding:8px 14px; border-radius:8px; display:none; z-index:9; max-width:90vw; }
+</style>
+</head>
+<body>
+<header>
+  <h1>筋電義手 モーター側</h1>
+  <span id="conn">接続中…</span>
+  <span class="sp"></span>
+  <label style="font-size:12px">合言葉 <input id="key" type="password" autocomplete="off"></label>
+  <button class="stop" id="stopall" title="Esc キーでも止まります">全指 停止 (Esc)</button>
+</header>
+<main>
+  <section class="card">
+    <div class="row">
+      <b>入力元</b>
+      <div class="seg" id="src">
+        <button data-s="off">停止（脱力）</button><button data-s="wifi">無線（推定）に従う</button><button data-s="manual">画面（手動）</button>
+      </div>
+      <span class="sp" style="flex:1"></span>
+      <button class="pri" id="alignall">準備：全指の位置合わせ</button>
+      <button id="rescan">ボード再検出</button>
+    </div>
+    <div class="k" style="margin-top:6px">
+      手順：電源を入れる → 「準備：全指の位置合わせ」→（初回・機構を変えたときだけ）各指の「範囲測定」→ 入力元を「無線（推定）に従う」。
+      位置合わせ・範囲測定を始めると入力元は自動で「停止」になります。
+    </div>
+    <div id="warn" class="warnbox" style="display:none;margin-top:8px"></div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between"><b>無線（推定側からの指令）</b><span class="k" id="wifiAllow"></span></div>
+    <div class="kv" style="margin-top:8px">
+      <div><span class="k">送り元</span><span class="v" id="wSrc">-</span></div>
+      <div><span class="k">受信頻度</span><span class="v" id="wRate">-</span></div>
+      <div><span class="k">最後の受信から</span><span class="v" id="wAge">-</span></div>
+      <div><span class="k">推定側の状態</span><span class="v" id="wMode">-</span></div>
+      <div><span class="k">抜け（番号の飛び）</span><span class="v" id="wLost">-</span></div>
+      <div><span class="k">捨てた（他の送り元など）</span><span class="v" id="wDrop">-</span></div>
+      <div><span class="k">ボードへの送信</span><span class="v" id="wOut">-</span></div>
+    </div>
+    <div class="bars" id="cmdBars" style="margin-top:10px"></div>
+    <div class="k" style="margin-top:4px">青：ボードへ送っている値（0〜1000、上限を掛けた後）／赤線：その指の上限。受信値は数字の右。</div>
+  </section>
+
+  <section class="fingers" id="fingers"></section>
+
+  <section class="card">
+    <b>出来事</b>
+    <pre class="ev" id="events"></pre>
+  </section>
+</main>
+<div id="msg"></div>
+<script>
+const ST = {0:["未準備（位置合わせ前）","warn"],1:["準備OK","ok"],2:["測定・位置合わせ中","cal"],3:["停止（異常）","bad"],4:["停止（操作）","bad"]};
+let S = null, cards = {}, manualTimer = {};
+const $ = id => document.getElementById(id);
+$("key").value = localStorage.getItem("hb_key") || "";
+$("key").addEventListener("change", () => { try { localStorage.setItem("hb_key", $("key").value); } catch(e){} });
+
+function toast(t, ms=2500) { const m=$("msg"); m.textContent=t; m.style.display="block"; clearTimeout(m._t); m._t=setTimeout(()=>m.style.display="none", ms); }
+async function post(path, body={}) {
+  body.key = $("key").value;
+  try {
+    const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    const j = await r.json();
+    if (!j.ok) toast("できませんでした: " + (j.error||r.status), 4000);
+    return j;
+  } catch(e) { toast("送れませんでした（通信）", 4000); return {ok:false}; }
+}
+function fmt(v, d=2, unit="") { return (v===null || v===undefined || Number.isNaN(v)) ? "-" : (Number(v).toFixed(d) + unit); }
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+$("stopall").onclick = () => post("/api/stopall");
+document.addEventListener("keydown", e => { if (e.key === "Escape") post("/api/stopall"); });
+$("rescan").onclick = () => post("/api/rescan");
+$("alignall").onclick = () => {
+  if (!confirm("全指の位置合わせをします。\n\n・各モーターが順に少し回ります（1台 数秒）\n・終わるまで指が動いても安全な状態にしてください（物を握らせない）\n・指はばねで伸びた位置に戻り、そこが 0 点になります\n\n始めますか？")) return;
+  post("/api/alignall");
+};
+document.querySelectorAll("#src button").forEach(b => b.onclick = () => {
+  const s = b.dataset.s;
+  if (s === "wifi" && !confirm("無線（推定）の指令で指を動かします。よろしいですか？")) return;
+  post("/api/source", {source:s});
+});
+
+function makeCard(key) {
+  const el = document.createElement("div");
+  el.className = "card fc";
+  el.innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <h3 data-r="name">-</h3><span class="chip" data-r="st">-</span>
+    </div>
+    <div class="sub" data-r="sub"></div>
+    <div class="bars" style="margin-top:8px">
+      <span>位置</span><div class="bar"><i data-r="xbar"></i></div><span data-r="xpct">-</span>
+      <span>指令</span><div class="bar"><i data-r="cbar"></i></div><span data-r="cval">-</span>
+    </div>
+    <div class="kv" style="margin-top:8px">
+      <div><span class="k">押す分 / ばね補償 [A]</span><span class="v" data-r="netspr">-</span></div>
+      <div><span class="k">電流 目標 / 実測 [A]</span><span class="v" data-r="cur">-</span></div>
+      <div><span class="k">発熱の目安 Irms [A]</span><span class="v" data-r="irms">-</span></div>
+      <div><span class="k">速さ [rpm]</span><span class="v" data-r="rpm">-</span></div>
+      <div><span class="k">モーター電源 [V]</span><span class="v" data-r="vbus">-</span></div>
+      <div><span class="k">フレーム 届く / 誤り / 抜け</span><span class="v" data-r="fr">-</span></div>
+    </div>
+    <div class="last" data-r="last"></div>
+    <div class="acts">
+      <button data-a="A">位置合わせ</button>
+      <button data-a="CAL">範囲測定</button>
+      <button data-a="E">停止の解除</button>
+      <button data-a="X">この指を停止</button>
+    </div>
+    <div class="manual" data-r="manual" style="display:none">
+      <div class="row" style="justify-content:space-between"><span>手動の力（ばね補償済み）</span><b data-r="mval">0</b></div>
+      <input type="range" min="0" max="1000" step="10" value="0" data-r="mslider">
+    </div>
+    <svg class="cal" data-r="calsvg" viewBox="0 0 300 90" preserveAspectRatio="none" style="display:none"></svg>
+    <details><summary>設定（指の番号・上限・押す力の大きさ）</summary>
+      <div class="set">
+        <span>指の番号</span>
+        <select data-r="finger"><option value="0">未設定</option><option value="1">1 親指</option><option value="2">2 人差し指</option><option value="3">3 中指</option><option value="4">4 薬指</option><option value="5">5 小指</option></select><span></span>
+        <span>上限（0〜1000）</span><input type="range" min="0" max="1000" step="10" data-r="cap"><b data-r="capv"></b>
+        <span>1000 のときの押す電流 [A]</span><input type="number" min="0" max="0.8" step="0.01" data-r="net" style="width:90px"><button data-r="save">保存して送る</button>
+      </div>
+      <div class="k" style="margin-top:6px" data-r="calinfo"></div>
+    </details>
+    <details><summary>ボードとのやりとり（最新10行）</summary><pre data-r="log"></pre></details>`;
+  const r = n => el.querySelector(`[data-r="${n}"]`);
+  el._r = r;
+  el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => {
+    const a = b.dataset.a, label = r("name").textContent;
+    if (a === "A" && !confirm(label + " の位置合わせをします。モーターが少し回り、最後に脱力して 0 点を取ります。よろしいですか？")) return;
+    if (a === "CAL" && !confirm(label + " の範囲測定をします。\n\n・ゆっくり握る向きに端まで動かし（最大 0.6A）、戻します（約1分）\n・指に物を当てない、手で触らない\n・止めたいときは「全指 停止」か Esc\n\n始めますか？")) return;
+    post("/api/board", {board:key, cmd:a});
+  });
+  r("cap").oninput = () => r("capv").textContent = r("cap").value;
+  r("save").onclick = () => post("/api/set", {board:key, finger:+r("finger").value, cap:+r("cap").value, net_A:+r("net").value}).then(j => { if (j.ok) { el._dirty = false; toast("保存しました"); } });
+  ["finger","cap","net"].forEach(n => r(n).addEventListener("input", () => el._dirty = true));
+  r("mslider").oninput = () => {
+    r("mval").textContent = r("mslider").value;
+    clearTimeout(manualTimer[key]);
+    manualTimer[key] = setTimeout(() => post("/api/manual", {finger: el._finger, value:+r("mslider").value}), 30);
+  };
+  return el;
+}
+
+function drawCal(svg, pts, rng) {
+  if (!pts || !pts.length) { svg.style.display = "none"; return; }
+  svg.style.display = "block";
+  const xmax = Math.max(rng || 0, ...pts.map(p => p[1] || 0), 10), imax = 0.8;
+  const line = dir => pts.filter(p => p[0] === dir).map(p => `${(p[1]/xmax*300).toFixed(1)},${(90 - p[2]/imax*90).toFixed(1)}`).join(" ");
+  svg.innerHTML = `<polyline points="${line("flex")}" fill="none" stroke="#2b6cb0" stroke-width="1.5"/>
+    <polyline points="${line("ext")}" fill="none" stroke="#b7791f" stroke-width="1.5"/>
+    <text x="4" y="12" font-size="10" fill="#6b7385">範囲測定：青=握る向き 橙=戻る向き（横:角度 0〜${xmax.toFixed(0)}° 縦:電流 0〜0.8A）</text>`;
+}
+
+function render() {
+  const s = S;
+  document.querySelectorAll("#src button").forEach(b => { b.classList.toggle("on", b.dataset.s === s.source); b.classList.toggle("off", b.dataset.s === "off"); });
+  const w = s.wifi;
+  $("wifiAllow").textContent = w.allow ? `受け取る送り元: ${w.allow}${w.allow_ip && w.allow_ip !== w.allow ? " (" + w.allow_ip + ")" : ""} / UDP ${w.port}` : `送り元の指定なし（どこからでも受け取る） / UDP ${w.port}`;
+  $("wSrc").textContent = w.src || "-";
+  $("wRate").textContent = w.rate + " 回/秒";
+  const age = w.age_ms;
+  $("wAge").textContent = age === null ? "未受信" : (age < 10000 ? age + " ms" : (age/1000).toFixed(0) + " 秒");
+  $("wAge").style.color = (age === null || age > 200) ? "var(--bad)" : (age > 60 ? "var(--warn)" : "var(--ok)");
+  $("wMode").textContent = age === null ? "-" : (w.mode ? "指令中" : "脱力");
+  $("wLost").textContent = w.lost; $("wDrop").textContent = w.dropped;
+  $("wOut").textContent = s.out_mode ? "指令" : "脱力（mode 0）";
+  // 指ごとの上限
+  const caps = [0,0,0,0,0];
+  s.boards.forEach(b => { if (b.finger >= 1 && b.finger <= 5) caps[b.finger-1] = Math.max(caps[b.finger-1], b.cap); });
+  let h = "";
+  for (let i = 0; i < 5; i++) {
+    h += `<span>${i+1} ${esc(s.names[i+1])}</span><div class="bar"><i style="width:${s.out[i]/10}%"></i><b style="left:${caps[i]/10}%"></b></div><span>${s.out[i]} <span class="k">(${w.cmd[i]})</span></span>`;
+  }
+  $("cmdBars").innerHTML = h;
+  // 警告
+  const warns = [];
+  const fingersSeen = {};
+  s.boards.forEach(b => { if (b.finger) fingersSeen[b.finger] = (fingersSeen[b.finger]||0) + 1; });
+  const unset = s.boards.filter(b => b.connected && !b.finger);
+  if (!s.boards.length) warns.push("ボードが見つかりません（USB・電源を確認）。");
+  if (unset.length) warns.push(`指の番号が未設定のボードが ${unset.length} 台あります（カードの「設定」で番号を付けてください）。`);
+  s.boards.forEach(b => {
+    if (!b.connected) warns.push(`${b.finger ? "指" + b.finger : b.key} が切断されています。`);
+    else if (b.finger && !b.range_deg) warns.push(`指${b.finger}（${s.names[b.finger]}）は範囲測定がまだです（測定するまでこの指は動きません）。`);
+  });
+  $("warn").style.display = warns.length ? "block" : "none";
+  $("warn").innerHTML = warns.map(esc).join("<br>");
+  // カード
+  const host = $("fingers"), seen = {};
+  s.boards.forEach(b => {
+    seen[b.key] = 1;
+    let el = cards[b.key];
+    if (!el) { el = cards[b.key] = makeCard(b.key); host.appendChild(el); }
+    host.appendChild(el);   // 指の番号順に並べ直す
+    const r = el._r, t = b.tel || {}, telOk = b.tel_age !== null && b.tel_age < 1.0;
+    el._finger = b.finger;
+    r("name").textContent = b.finger ? `指${b.finger} ${s.names[b.finger]}` : "未設定のボード";
+    r("sub").textContent = `${b.port} / USB番号 ${b.key} / ${b.fw || "fw ?"}`;
+    let st = ST[t.st] || ["状態不明", ""];
+    if (!b.connected) st = ["切断", "bad"]; else if (!telOk) st = ["応答なし", "bad"];
+    if (b.busy) st = [b.busy === "cal" ? "範囲測定中" : "位置合わせ中", "cal"];
+    r("st").textContent = st[0]; r("st").className = "chip " + st[1];
+    const rng = t.rng || 0, x = t.x;
+    const pct = (rng > 0 && x !== null && x !== undefined) ? Math.max(0, Math.min(100, x / rng * 100)) : 0;
+    r("xbar").style.width = pct + "%";
+    r("xpct").textContent = (x === null || x === undefined) ? "-" : (rng > 0 ? pct.toFixed(0) + "%" : x.toFixed(0) + "°");
+    r("cbar").style.width = ((t.c || 0) / 10) + "%";
+    r("cval").textContent = t.c ?? "-";
+    r("netspr").textContent = `${fmt(t.net,3)} / ${fmt(t.spr,3)}`;
+    r("cur").textContent = `${fmt(t.isp,3)} / ${fmt(t.im,3)}`;
+    r("irms").textContent = fmt(t.irms, 3);
+    r("irms").style.color = (t.irms > 0.7) ? "var(--bad)" : (t.irms > 0.55 ? "var(--warn)" : "");
+    r("rpm").textContent = fmt(t.rpm, 0);
+    r("vbus").textContent = fmt(t.vbus, 2);
+    r("fr").textContent = `${t.ok ?? "-"} / ${t.crc ?? "-"} / ${t.lost ?? "-"}` + (t.zmis ? `  Z不一致 ${t.zmis}` : "");
+    r("last").textContent = b.last_event || "";
+    r("last").style.color = /#STOP|#ERR|ok=0/.test(b.last_event) ? "var(--bad)" : "var(--mute)";
+    const aligned = t.st === 1;   // 位置合わせ済みで停止中でない（範囲測定はこの状態でできる）
+    el.querySelector('[data-a="CAL"]').disabled = !aligned || !!b.busy || !b.connected || !telOk;
+    el.querySelector('[data-a="A"]').disabled = !!b.busy || !b.connected;
+    r("manual").style.display = (s.source === "manual" && b.finger) ? "block" : "none";
+    if (s.source !== "manual" && r("mslider").value !== "0") { r("mslider").value = 0; r("mval").textContent = "0"; }
+    if (!el._dirty && document.activeElement?.closest?.(".set") !== el.querySelector(".set")) {
+      r("finger").value = b.finger; r("cap").value = b.cap; r("capv").textContent = b.cap; r("net").value = b.net_A;
+    }
+    r("calinfo").textContent = b.range_deg ? `範囲測定：${b.cal_time || "?"} 可動範囲 ${b.range_deg}° 向き ${b.grip_sign > 0 ? "+" : "−"}` : "範囲測定：未実施";
+    drawCal(r("calsvg"), b.cal_points, b.range_deg);
+    r("log").textContent = (b.log || []).join("\n");
+  });
+  Object.keys(cards).forEach(k => { if (!seen[k]) { cards[k].remove(); delete cards[k]; } });
+  $("events").textContent = s.events.slice().reverse().join("\n");
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", {cache:"no-store"});
+    S = await r.json();
+    $("conn").textContent = "接続中"; $("conn").className = "ok";
+    render();
+  } catch(e) {
+    $("conn").textContent = "モーター側Piに届きません"; $("conn").className = "bad";
+  }
+  setTimeout(poll, 200);
+}
+poll();
+</script>
+</body>
+</html>
