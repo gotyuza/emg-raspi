@@ -230,3 +230,14 @@ force_estimation/**/finger_map_[0-9]*.json
 force_estimation/**/*.npz
 force_estimation/**/*.onnx
 force_estimation/**/run_*_log.txt
+
+# 筋電の記録・モデルの重み・実行ログ（個人のデータ／putEMG 由来のため入れない）
+force_estimation/live/*.npz
+force_estimation/live/*.onnx
+force_estimation/live/*.pt
+force_estimation/live/bundle/
+force_estimation/live/base/
+force_estimation/live/aborted/
+force_estimation/live/putemg_force/
+hand/**/run.csv
+hand/emg_hand/test/run*/
